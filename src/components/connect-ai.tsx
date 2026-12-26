@@ -1,9 +1,9 @@
 "use client";
 import { useRef, useState } from "react";
 import { field, primary, secondary } from "./ui";
-import { keyHeader, setConnection, useConnection, type Connection } from "./use-connection";
+import { CONNECT_ID, keyHeader, openConnect, setConnection, useConnection, type Connection } from "./use-connection";
 
-const NAMES = { saved: "saved results", plan: "my Claude plan", key: "my API key" };
+const NAMES = { none: "not connected", plan: "my Claude plan", key: "my API key" };
 
 export function ConnectAi() {
   const connection = useConnection();
@@ -33,22 +33,22 @@ export function ConnectAi() {
     }
   }
   function disconnect() {
-    setConnection({ via: "saved" });
+    setConnection({ via: "none" });
     dialog.current?.close();
   }
   const problem = (via: "plan" | "key") => error?.via === via && <p role="alert" className="mt-3 rounded bg-stop-soft px-3 py-2 text-stop">{error.text}</p>;
 
   return (
     <>
-      <button type="button" onClick={() => dialog.current?.showModal()} className="rounded border border-line px-3 py-1.5 text-sm hover:bg-page">
-        AI: {NAMES[connection.via]} <span className="font-medium text-action underline">{connection.via === "saved" ? "Connect AI" : "Change"}</span>
+      <button type="button" onClick={openConnect} className="rounded border border-line px-3 py-1.5 text-sm hover:bg-page">
+        Claude: {NAMES[connection.via]} <span className="font-medium text-action underline">{connection.via === "none" ? "Connect AI" : "Change"}</span>
       </button>
-      <dialog ref={dialog} aria-labelledby="connect-title" className="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-lg bg-white p-5 text-ink backdrop:bg-ink/50 sm:p-6">
+      <dialog ref={dialog} id={CONNECT_ID} aria-labelledby="connect-title" className="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-lg bg-white p-5 text-ink backdrop:bg-ink/50 sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <h2 id="connect-title" className="text-xl font-semibold">Connect AI</h2>
           <button type="button" onClick={() => dialog.current?.close()} className="text-action underline">Close</button>
         </div>
-        <p className="mt-1 text-muted">You do not need this to try the demo. Connect to run the AI live or to use your own photos.</p>
+        <p className="mt-1 text-muted">Claude checks return photos for new damage and reads the dashboard. Without it, you fill these in yourself.</p>
 
         <section className="mt-5 border-t border-line pt-4">
           <h3 className="font-semibold">My Claude plan</h3>
@@ -68,9 +68,9 @@ export function ConnectAi() {
           {problem("key")}
         </section>
 
-        {connection.via !== "saved" && (
+        {connection.via !== "none" && (
           <section className="mt-5 border-t border-line pt-4">
-            <button type="button" onClick={disconnect} className={secondary}>Disconnect and use saved results</button>
+            <button type="button" onClick={disconnect} className={secondary}>Disconnect</button>
           </section>
         )}
       </dialog>

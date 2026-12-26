@@ -1,22 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { savedResults } from "@/data/saved";
-import { dashSchema, lookSchema } from "./analysis";
 import { emptyReview, newDamage, parseAmount, renterMessage, summarize, type Review } from "./review";
-import { DEMO_NOW, TRIPS, getTrip } from "./trips";
+import { NOW, clean, damaged as trip, expired, look, photos } from "./fixtures";
 
-const trip = getTrip("T-1042")!;
-const read: Review = { ...emptyReview, odometer: "42620", fuelEighths: 6 };
+const read: Review = { ...emptyReview, photos, odometer: "42620", fuelEighths: 6 };
 const scratch = { ...newDamage, label: "scratch on rear bumper", isNew: true, amount: "180" };
 const mine: Review = { ...read, sawDamage: true, ownDamage: [scratch] };
 const total = (r: Review) => summarize(trip, r).charges.reduce((n, c) => n + c.cents, 0);
 
 describe("the operator's own check", () => {
   it("finishes a clean return without any AI", () => {
-    const s = summarize(getTrip("T-1045")!, { ...emptyReview, sawDamage: false, odometer: "31870", fuelEighths: 8 });
+    const s = summarize(clean, { ...emptyReview, photos, sawDamage: false, odometer: "31870", fuelEighths: 8 });
     expect(s).toMatchObject({ todo: [], charges: [] });
   });
-  it("always asks about damage first", () => {
-    expect(summarize(trip, emptyReview).todo[0]).toBe("Say whether you saw any damage.");
+  it("needs all three return photos", () =>
+    expect(summarize(trip, { ...mine, photos: { front: photos.front } }).todo).toEqual(["Add the rear, dashboard return photos."]));
+  it("asks about damage before anything else", () => {
+    expect(summarize(trip, { ...emptyReview, photos }).todo[0]).toBe("Say whether you saw any damage.");
     expect(summarize(trip, { ...read, sawDamage: true }).todo).toEqual(["Add the damage you saw."]);
   });
   it("charges new damage", () => {
@@ -39,9 +38,11 @@ describe("the operator's own check", () => {
   it("leaves out charges the operator removed", () => expect(total({ ...mine, removed: ["fuel"] })).toBe(22200));
 });
 
-describe("the optional second look", () => {
-  const looked = { ...mine, look: savedResults["T-1042"].look };
+describe("Claude's check", () => {
+  const looked = { ...mine, look };
   it("needs a decision on every finding", () => expect(summarize(trip, looked).todo).toHaveLength(1));
+  it("stops when the return photos show a different car", () =>
+    expect(summarize(trip, { ...mine, look: { ...look, data: { sameCar: false, findings: [], alreadyThere: [] } } }).todo[0]).toMatch(/different car/));
   it("does not charge twice for damage already on the operator's list", () =>
     expect(total({ ...looked, decisions: { 0: { status: "listed", amount: "" } } })).toBe(23800));
   it("adds damage the operator missed", () =>
@@ -56,22 +57,15 @@ it("parses amounts strictly", () => {
 describe("renterMessage", () => {
   const { charges } = summarize(trip, mine);
   it("states the total and the deposit split", () => {
-    const text = renterMessage(trip, charges, DEMO_NOW);
+    const text = renterMessage(trip, charges, NOW);
     expect(text).toContain("Total: $238.00");
     expect(text).toContain("take $238.00 from your deposit hold and release the other $262.00");
   });
   it("releases the hold on a clean trip", () =>
-    expect(renterMessage(getTrip("T-1045")!, [], DEMO_NOW)).toContain("releasing your $300.00 deposit hold"));
+    expect(renterMessage(clean, [], NOW)).toContain("releasing your $300.00 deposit hold"));
   it("asks for payment instead of using an expired hold", () => {
-    const text = renterMessage(getTrip("T-1031")!, charges, DEMO_NOW);
+    const text = renterMessage(expired, charges, NOW);
     expect(text).toContain("payment link for $238.00");
     expect(text).not.toContain("deposit hold");
   });
-});
-
-it("has valid saved results for every sample trip", () => {
-  for (const t of TRIPS) {
-    expect(() => dashSchema.parse(savedResults[t.id].dash.data)).not.toThrow();
-    expect(() => lookSchema.parse(savedResults[t.id].look.data)).not.toThrow();
-  }
 });

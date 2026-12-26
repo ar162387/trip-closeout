@@ -1,12 +1,15 @@
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { ClosedTrip } from "@/components/closed-trip";
 import { TripReview } from "@/components/trip-review";
-import { getTrip } from "@/lib/trips";
+import { getTrip } from "@/lib/store";
 
-// The trip comes from the address, so the page is rendered when it is opened.
 export const instant = false;
 
 export default async function TripPage({ params }: { params: Promise<{ id: string }> }) {
-  const trip = getTrip((await params).id);
-  if (!trip) notFound();
-  return <TripReview trip={trip} />;
+  await connection();
+  const record = getTrip(Number((await params).id));
+  if (!record) notFound();
+  const now = new Date().toISOString();
+  return record.result ? <ClosedTrip trip={record.trip} review={record.review} result={record.result} /> : <TripReview trip={record.trip} saved={record.review} now={now} />;
 }

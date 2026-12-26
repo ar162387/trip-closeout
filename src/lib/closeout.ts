@@ -1,14 +1,31 @@
 // All money and deadline maths lives here. No AI is involved, so the same trip
 // always gives the same total.
-import type { Charge, Reading, Trip } from "./types";
+import type { AgreementRules, Charge, Pricing, Reading, Trip } from "./types";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+/** Stripe releases an uncaptured hold after 7 days. */
+const HOLD_DAYS = 7;
 
 export const formatMoney = (cents: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 
 const miles = (n: number) => n.toLocaleString("en-US");
+
+/** Turns a car's pricing into the terms of one trip. Each started day counts as a day. */
+export function tripTerms(pricing: Pricing, startedAt: string, dueAt: string) {
+  const start = Date.parse(startedAt);
+  const days = Math.max(1, Math.ceil((Date.parse(dueAt) - start) / DAY));
+  const { extraMileCents, fuelEighthCents, lateGraceMinutes, lateHourCents } = pricing;
+  const rules: AgreementRules = { includedMiles: pricing.milesPerDay * days, extraMileCents, fuelEighthCents, lateGraceMinutes, lateHourCents };
+  return {
+    days,
+    dailyCents: pricing.dailyCents,
+    rules,
+    deposit: { holdCents: pricing.holdCents, expiresAt: new Date(start + HOLD_DAYS * DAY).toISOString() },
+  };
+}
 
 /** Returns a problem to show the operator, or null when the reading is usable. */
 export function readingProblem(trip: Trip, back: Reading): string | null {
@@ -49,7 +66,7 @@ export function ruleCharges(trip: Trip, back: Reading): Charge[] {
       cents: missing * rules.fuelEighthCents,
     });
 
-  const lateMinutes = Math.floor((Date.parse(trip.returnedAt) - Date.parse(trip.dueAt)) / MINUTE);
+  const lateMinutes = Math.floor((Date.parse(trip.returnedAt ?? trip.dueAt) - Date.parse(trip.dueAt)) / MINUTE);
   const billable = lateMinutes - rules.lateGraceMinutes;
   if (billable > 0) {
     const hours = Math.ceil(billable / 60);

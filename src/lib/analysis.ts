@@ -10,6 +10,7 @@ export const dashSchema = z.object({
 
 /** A second look for damage. The AI never returns prices or totals. */
 export const lookSchema = z.object({
+  sameCar: z.boolean().describe("False only if the return photos clearly show a different car from the pickup photos"),
   findings: z
     .array(
       z.object({
@@ -31,11 +32,6 @@ export type Look = z.infer<typeof lookSchema>;
 
 export interface AiResult<T> {
   data: T;
-  source: "live" | "saved";
   model: string;
   ranAt: string;
-}
-export interface SavedTrip {
-  dash: AiResult<Dash>;
-  look: AiResult<Look>;
 }

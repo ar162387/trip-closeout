@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { holdStatus, readingProblem, ruleCharges, settle } from "./closeout";
-import { DEMO_NOW, getTrip } from "./trips";
+import { holdStatus, readingProblem, ruleCharges, settle, tripTerms } from "./closeout";
+import { NOW, clean, damaged, expired } from "./fixtures";
 
-const damaged = getTrip("T-1042")!;
-const clean = getTrip("T-1045")!;
-const expired = getTrip("T-1031")!;
 const at = (iso: string) => ({ ...clean, returnedAt: iso });
 const cleanBack = { odometer: 31800, fuelEighths: 8 };
 
@@ -34,9 +31,9 @@ describe("ruleCharges", () => {
 
 describe("deposit hold", () => {
   it("knows safe, urgent and expired holds", () => {
-    expect(holdStatus(damaged, DEMO_NOW)).toMatchObject({ state: "urgent", text: "Hold ends in 9 hours" });
-    expect(holdStatus(clean, DEMO_NOW).state).toBe("safe");
-    expect(holdStatus(expired, DEMO_NOW).state).toBe("expired");
+    expect(holdStatus(damaged, NOW)).toMatchObject({ state: "urgent", text: "Hold ends in 9 hours" });
+    expect(holdStatus(clean, NOW).state).toBe("safe");
+    expect(holdStatus(expired, NOW).state).toBe("expired");
   });
   it("expires at the exact deadline", () =>
     expect(holdStatus(damaged, new Date(damaged.deposit.expiresAt)).state).toBe("expired"));
@@ -45,9 +42,19 @@ describe("deposit hold", () => {
 describe("settle", () => {
   const charge = (cents: number) => [{ id: "x", kind: "damage" as const, label: "", detail: "", cents }];
   it("takes from the hold and releases the rest", () =>
-    expect(settle(damaged, charge(23800), DEMO_NOW)).toEqual({ totalCents: 23800, fromDepositCents: 23800, releasedCents: 26200, toInvoiceCents: 0 }));
+    expect(settle(damaged, charge(23800), NOW)).toEqual({ totalCents: 23800, fromDepositCents: 23800, releasedCents: 26200, toInvoiceCents: 0 }));
   it("invoices whatever the hold does not cover", () =>
-    expect(settle(damaged, charge(65000), DEMO_NOW)).toMatchObject({ fromDepositCents: 50000, releasedCents: 0, toInvoiceCents: 15000 }));
+    expect(settle(damaged, charge(65000), NOW)).toMatchObject({ fromDepositCents: 50000, releasedCents: 0, toInvoiceCents: 15000 }));
   it("cannot use an expired hold", () =>
-    expect(settle(expired, charge(8000), DEMO_NOW)).toMatchObject({ fromDepositCents: 0, releasedCents: 0, toInvoiceCents: 8000 }));
+    expect(settle(expired, charge(8000), NOW)).toMatchObject({ fromDepositCents: 0, releasedCents: 0, toInvoiceCents: 8000 }));
+});
+
+describe("tripTerms", () => {
+  const pricing = { dailyCents: 5500, milesPerDay: 60, extraMileCents: 35, fuelEighthCents: 800, lateGraceMinutes: 30, lateHourCents: 1500, holdCents: 50000 };
+  it("counts each started day and multiplies the included miles", () => {
+    expect(tripTerms(pricing, "2027-01-01T10:00:00Z", "2027-01-04T10:00:00Z")).toMatchObject({ days: 3, rules: { includedMiles: 180 } });
+    expect(tripTerms(pricing, "2027-01-01T10:00:00Z", "2027-01-04T11:00:00Z").days).toBe(4);
+  });
+  it("ends the deposit hold 7 days after pickup", () =>
+    expect(tripTerms(pricing, "2027-01-01T10:00:00Z", "2027-01-10T10:00:00Z").deposit).toEqual({ holdCents: 50000, expiresAt: "2027-01-08T10:00:00.000Z" }));
 });

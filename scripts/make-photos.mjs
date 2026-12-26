@@ -1,48 +1,62 @@
-// Builds the demo photos from two CC0 pictures. All damage and dashboards here are drawn, not real.
+// Builds the starting fleet photos and the return photos to upload.
+// The cars are real (US government NHTSA photos, see README). All damage and dashboards here are drawn.
 import { mkdir } from "node:fs/promises";
 import sharp from "sharp";
 
 const W = 1400;
-const wobble = (x1, y1, x2, y2, seed, n = 14) => {
+// A scrape is many fine, nearly straight lines of different lengths and strengths.
+// [from x, from y, to x, to y], how tall the scrape is, number of lines, colours.
+const scrape = ([x1, y1, x2, y2], height, count, colors, seed) => {
   let r = seed;
-  const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280 - 0.5);
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const t = i / n;
-    return `${i ? "L" : "M"}${(x1 + (x2 - x1) * t + rnd() * 3).toFixed(1)} ${(y1 + (y2 - y1) * t + rnd() * 4).toFixed(1)}`;
-  }).join(" ");
+  const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+  return Array.from({ length: count }, (_, i) => {
+    const from = rnd() * 0.35, to = 1 - rnd() * 0.35, off = (rnd() - 0.5) * height, bend = (rnd() - 0.5) * 3;
+    const at = (t, extra = 0) => `${(x1 + (x2 - x1) * t).toFixed(1)} ${(y1 + (y2 - y1) * t + off + extra).toFixed(1)}`;
+    return `<path d="M${at(from)} Q${at((from + to) / 2, bend)} ${at(to, (rnd() - 0.5) * 3)}" fill="none" stroke="${colors[i % colors.length]}" stroke-width="${(0.7 + rnd() * 1.7).toFixed(1)}" stroke-opacity="${(0.45 + rnd() * 0.45).toFixed(2)}" stroke-linecap="round"/>`;
+  }).join("");
 };
-const stroke = (d, color, width, opacity) =>
-  `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-opacity="${opacity}" stroke-linecap="round" stroke-linejoin="round"/>`;
 
-// New damage on trip T-1042: a long scratch across the rear bumper corner.
-const scratch = [
-  [[700, 548, 905, 588], 3, "#3b3d40", 3.4, 0.85],
-  [[704, 551, 903, 592], 4, "#f4f4f2", 1.4, 0.8],
-  [[722, 566, 880, 598], 8, "#4a4c50", 2.2, 0.75],
-  [[760, 560, 850, 577], 21, "#55585c", 1.6, 0.6],
-].map(([p, s, c, w, o]) => stroke(wobble(...p, s), c, w, o)).join("");
+// Corolla: an old scuff on the front bumper, there at pickup and return, so it must not be charged.
+const oldScuff = scrape([846, 596, 916, 606], 22, 12, ["#4b4d50", "#66686b", "#5b5d60"], 5);
+const corollaRearScratch = scrape([818, 564, 1008, 574], 13, 11, ["#3b3d40", "#f4f4f2", "#4a4c50"], 3);
+const corollaBonnetScratch = scrape([766, 392, 1004, 426], 9, 8, ["#33363a", "#f2f2ef", "#44474b"], 7);
+const compassDoorScrape = scrape([342, 516, 526, 544], 34, 22, ["#e8ebee", "#1c2733", "#c9d0d8"], 6);
+const wrxDoorScratch = scrape([460, 428, 606, 456], 16, 13, ["#f1eeea", "#4a2a18", "#e6ddd4"], 8);
 
-// Old scuff on the front bumper: present before AND after, so it must not be charged.
-const oldScuff = [
-  [[640, 668, 712, 677], 5, "#4b4d50", 3, 0.7],
-  [[646, 677, 704, 685], 9, "#5b5d60", 2.4, 0.6],
-  [[652, 661, 694, 667], 13, "#66686b", 2, 0.55],
-].map(([p, s, c, w, o]) => stroke(wobble(...p, s), c, w, o)).join("");
+// The test lab's ID stickers. "paint" ones are filled from the bodywork around them, "plate" ones are blanked.
+const STICKERS = {
+  "corolla-front": { paint: ["591,371 664,379 664,386 641,432 566,422 566,415"] },
+  "corolla-rear": { paint: ["619,471 631,420 637,408 688,409 695,424 683,476 640,474"] },
+  "tucson-front": { paint: ["409,363 464,370 460,382 402,375"], plate: ["1188,596 1258,586 1259,609 1190,619"] },
+  "tucson-rear": { paint: ["387,410 443,409 440,422 382,423", "1156,510 1223,508 1223,531 1156,533"] },
+  "compass-front": { paint: ["349,301 403,309 410,312 401,331 391,327 346,326 336,316"], plate: ["1131,541 1222,531 1224,551 1133,561"] },
+  "compass-rear": { paint: ["383,327 441,329 449,332 442,353 430,348 382,351 376,344"], plate: ["1122,380 1197,376 1199,396 1124,400"] },
+  "wrx-front": { paint: ["344,356 392,365 385,381 336,370"], plate: ["1167,574 1231,566 1232,580 1168,593"] },
+  "wrx-rear": { paint: ["395,352 451,352 445,367 391,367"], plate: ["1155,401 1214,395 1216,409 1157,415"] },
+};
 
-async function car(angle, out, { marks = "", after = false } = {}) {
-  const base = sharp(`assets/source/camry-${angle}.jpg`).resize(W);
-  const { data, info } = await base.toBuffer({ resolveWithObject: true });
-  let img = sharp(data).composite([
-    { input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${info.width}" height="${info.height}">${marks}</svg>`) },
-  ]);
-  if (after) {
+/** Fills the shapes smoothly from the paint around them, by repeatedly averaging each pixel's neighbours. */
+async function fill(data, width, height, shapes) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%"/>${shapes.map((p) => `<polygon points="${p}" fill="#fff"/>`).join("")}</svg>`;
+  const mask = await sharp(Buffer.from(svg)).greyscale().raw().toBuffer();
+  const inside = [];
+  mask.forEach((v, i) => v && inside.push(i));
+  const px = Float32Array.from(data);
+  for (let pass = 0; pass < 1500; pass++)
+    for (const i of inside) for (let k = 0; k < 3; k++) px[i * 3 + k] = (px[(i - 1) * 3 + k] + px[(i + 1) * 3 + k] + px[(i - width) * 3 + k] + px[(i + width) * 3 + k]) / 4;
+  for (const i of inside) for (let k = 0; k < 3; k++) data[i * 3 + k] = Math.round(px[i * 3 + k]);
+}
+
+async function car(name, out, { marks = "", after = false } = {}) {
+  const { data, info: { width, height } } = await sharp(`assets/source/${name}.jpg`).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { paint = [], plate = [] } = STICKERS[name];
+  await fill(data, width, height, paint);
+  const over = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${plate.map((p) => `<polygon points="${p}" fill="#e4e5e4"/>`).join("")}${marks}</svg>`;
+  const photo = await sharp(data, { raw: { width, height, channels: 3 } }).composite([{ input: Buffer.from(over) }]).png().toBuffer();
+  let img = sharp(photo);
+  if (after)
     // Slightly different framing and light, as a second phone photo would have.
-    const buf = await img.toBuffer();
-    img = sharp(buf)
-      .extract({ left: 22, top: 12, width: info.width - 40, height: info.height - 26 })
-      .resize(W)
-      .modulate({ brightness: 0.93, saturation: 0.92 });
-  }
+    img = img.extract({ left: 22, top: 12, width: width - 40, height: height - 26 }).resize(W).modulate({ brightness: 0.93, saturation: 0.92 });
   await img.jpeg({ quality: 82 }).toFile(out);
 }
 
@@ -61,24 +75,33 @@ async function dash(out, odometer, eighths) {
     <text x="400" y="500" font-size="40" fill="#9aa3ad" text-anchor="middle">miles</text>
     ${ticks}<text x="742" y="485" font-size="50">E</text><text x="1188" y="485" font-size="50">F</text><text x="980" y="262" font-size="38" text-anchor="middle">1/2</text>
     <line x1="980" y1="470" x2="${nx}" y2="${ny}" stroke="#ff7a45" stroke-width="11" stroke-linecap="round"/><circle cx="980" cy="470" r="22" fill="#ff7a45"/>
-    <text x="980" y="560" font-size="40" fill="#9aa3ad" text-anchor="middle">FUEL</text>
-    <text x="700" y="785" font-size="26" fill="#6b737d" text-anchor="middle">Simulated dashboard for demo</text></svg>`;
+    <text x="980" y="560" font-size="40" fill="#9aa3ad" text-anchor="middle">FUEL</text></svg>`;
   await sharp(Buffer.from(svg)).jpeg({ quality: 85 }).toFile(out);
 }
 
-const trips = [
-  { id: "T-1042", before: [42100, 8], after: [42620, 6], old: oldScuff, fresh: scratch },
-  { id: "T-1045", before: [31560, 8], after: [31870, 8] },
-  { id: "T-1031", before: [58230, 8], after: [59310, 7] },
-];
-for (const t of trips) {
-  const dir = `public/photos/${t.id}`;
+// Pickup photos the fleet starts with. src/lib/seed.ts loads these on first run.
+const fleet = {
+  corolla: { odometer: 42100, front: oldScuff },
+  tucson: { odometer: 31560 },
+  compass: { odometer: 58230 },
+  wrx: { odometer: 12480 },
+};
+// Return photos to upload by hand. They are not used by the app itself.
+const returns = {
+  "1-corolla-new-scratch": { car: "corolla", odometer: 42620, fuel: 6, front: oldScuff, rear: corollaRearScratch },
+  "2-tucson-no-damage": { car: "tucson", odometer: 31870 },
+  "3-compass-late-door-scrape": { car: "compass", odometer: 59510, fuel: 7, front: compassDoorScrape },
+  "4-corolla-next-trip": { car: "corolla", odometer: 42900, fuel: 5, front: oldScuff + corollaBonnetScratch, rear: corollaRearScratch },
+  "5-wrx-door-scratch": { car: "wrx", odometer: 12700, fuel: 4, rear: wrxDoorScratch },
+};
+async function set(dir, dashName, { car: name, odometer, fuel = 8, front, rear }, after) {
   await mkdir(dir, { recursive: true });
-  await car("front", `${dir}/before-front.jpg`, { marks: t.old });
-  await car("rear", `${dir}/before-rear.jpg`);
-  await car("front", `${dir}/after-front.jpg`, { marks: t.old, after: true });
-  await car("rear", `${dir}/after-rear.jpg`, { marks: t.fresh, after: true });
-  await dash(`${dir}/before-dash.jpg`, ...t.before);
-  await dash(`${dir}/after-dash.jpg`, ...t.after);
+  await Promise.all([
+    car(`${name}-front`, `${dir}/front.jpg`, { marks: front, after }),
+    car(`${name}-rear`, `${dir}/rear.jpg`, { marks: rear, after }),
+    dash(`${dir}/${dashName}.jpg`, odometer, fuel),
+  ]);
 }
-console.log("Demo photos written to public/photos");
+for (const [name, c] of Object.entries(fleet)) await set(`assets/fleet/${name}`, "dash", { car: name, ...c }, false);
+for (const [name, r] of Object.entries(returns)) await set(`test-photos/${name}`, "dashboard", r, true);
+console.log("Fleet photos are in assets/fleet, return photos to upload are in test-photos");

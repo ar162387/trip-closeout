@@ -1,53 +1,51 @@
 // Turns the operator's decisions into charges, open questions and the renter message.
-import type { AiResult, Dash, Look } from "./analysis";
+import { z } from "zod";
+import { dashSchema, lookSchema } from "./analysis";
 import { formatMoney, holdStatus, readingProblem, ruleCharges, settle } from "./closeout";
-import type { Angle, Charge, Reading, Trip } from "./types";
+import { ANGLES, type Charge, type Reading, type Trip } from "./types";
 
-/** Damage the operator saw on the car. */
-export interface OwnDamage {
-  photo: "front" | "rear";
-  label: string;
-  /** Set after comparing with the pickup photo. */
-  isNew: boolean | null;
-  amount: string;
-}
-/** "listed" means the operator already wrote it down, so it must not be charged twice. */
-export interface Decision {
-  status: "charge" | "skip" | "listed";
-  amount: string;
-}
-export interface Review {
-  sawDamage: boolean | null;
-  ownDamage: OwnDamage[];
-  odometer: string;
-  fuelEighths: number | null;
-  dash?: AiResult<Dash>;
-  look?: AiResult<Look>;
-  decisions: Record<number, Decision>;
-  removed: string[];
-  uploads: Partial<Record<Angle, string>>;
-  closed: boolean;
-}
+/** Everything the operator has filled in for one return. Saved as they go. */
+export const reviewSchema = z.object({
+  returnedAt: z.iso.datetime().nullable(),
+  photos: z.partialRecord(z.enum(ANGLES), z.uuid()),
+  sawDamage: z.boolean().nullable(),
+  /** Damage the operator saw. isNew is set after comparing with the pickup photo. */
+  ownDamage: z.array(z.object({ photo: z.enum(["front", "rear"]), label: z.string().max(80), isNew: z.boolean().nullable(), amount: z.string().max(12) })).max(20),
+  odometer: z.string().max(7),
+  fuelEighths: z.number().int().min(0).max(8).nullable(),
+  dash: z.object({ data: dashSchema, model: z.string(), ranAt: z.string() }).optional(),
+  look: z.object({ data: lookSchema, model: z.string(), ranAt: z.string() }).optional(),
+  /** "listed" means the operator already wrote it down, so it must not be charged twice. */
+  decisions: z.record(z.string(), z.object({ status: z.enum(["charge", "skip", "listed"]), amount: z.string().max(12) })),
+  removed: z.array(z.string()).max(10),
+});
+export type Review = z.infer<typeof reviewSchema>;
+export type OwnDamage = Review["ownDamage"][number];
+export type Decision = Review["decisions"][string];
 
 export const newDamage: OwnDamage = { photo: "rear", label: "", isNew: null, amount: "" };
 export const emptyReview: Review = {
-  sawDamage: null, ownDamage: [], odometer: "", fuelEighths: null, decisions: {}, removed: [], uploads: {}, closed: false,
+  returnedAt: null, photos: {}, sawDamage: null, ownDamage: [], odometer: "", fuelEighths: null, decisions: {}, removed: [],
 };
 
-/** "180" or "$1,180.50" to cents. Null when it is not a positive amount. */
-export function parseAmount(text: string): number | null {
+/** "180" or "$1,180.50" to cents. Null when it is not an amount. */
+export function parseMoney(text: string): number | null {
   const clean = text.trim().replace(/^\$/, "").replace(/,/g, "");
   if (!/^\d{1,6}(\.\d{1,2})?$/.test(clean)) return null;
-  const cents = Math.round(Number(clean) * 100);
-  return cents > 0 ? cents : null;
+  return Math.round(Number(clean) * 100);
 }
+/** The same, but zero does not count. */
+export const parseAmount = (text: string): number | null => parseMoney(text) || null;
 
 export function summarize(trip: Trip, review: Review) {
   const todo: string[] = [];
   const damage: Charge[] = [];
   let suggested: Charge[] = [];
 
-  if (review.sawDamage === null) todo.push("Say whether you saw any damage.");
+  const missing = ANGLES.filter((a) => !review.photos[a]).map((a) => (a === "dash" ? "dashboard" : a));
+  if (missing.length > 0) todo.push(`Add the ${missing.join(", ")} return photo${missing.length > 1 ? "s" : ""}.`);
+  if (review.look?.data.sameCar === false) todo.push("The return photos look like a different car. Replace them.");
+  if (review.sawDamage === null) todo.push(review.look ? "Say whether you saw any other damage." : "Say whether you saw any damage.");
   if (review.sawDamage) {
     if (review.ownDamage.length === 0) todo.push("Add the damage you saw.");
     review.ownDamage.forEach((d, i) => {
@@ -64,7 +62,7 @@ export function summarize(trip: Trip, review: Review) {
 
   review.look?.data.findings.forEach((finding, i) => {
     const decision = review.decisions[i];
-    if (!decision) return void todo.push(`Decide on the AI's finding: ${finding.part}.`);
+    if (!decision) return void todo.push(`Decide on Claude's finding: ${finding.part}.`);
     if (decision.status !== "charge") return;
     const cents = parseAmount(decision.amount);
     if (cents === null) return void todo.push(`Enter a repair cost for the ${finding.part}.`);
@@ -80,14 +78,14 @@ export function summarize(trip: Trip, review: Review) {
   else suggested = ruleCharges(trip, reading!);
 
   const charges = [...suggested.filter((c) => !review.removed.includes(c.id)), ...damage];
-  return { suggested, damage, charges, todo };
+  return { suggested, damage, charges, reading, todo };
 }
 
 export function renterMessage(trip: Trip, charges: Charge[], now: Date): string {
   const name = trip.renter.split(" ")[0];
   const s = settle(trip, charges, now);
   const expired = holdStatus(trip, now).state === "expired";
-  const lines = [`Hi ${name},`, "", `Thanks for renting the ${trip.car.replace(/ \(.*\)$/, "")}. We have finished checking the car after your trip (${trip.id}).`, ""];
+  const lines = [`Hi ${name},`, "", `Thanks for renting the ${trip.car}. We have finished checking the car after your trip (T-${trip.id}).`, ""];
 
   if (charges.length === 0) {
     lines.push("Everything looks good and there is nothing extra to pay.");

@@ -2,19 +2,19 @@
 // The chosen connection lives in this browser tab only and is gone when the tab closes.
 import { useSyncExternalStore } from "react";
 
-export type Connection = { via: "saved" } | { via: "plan" } | { via: "key"; key: string };
+export type Connection = { via: "none" } | { via: "plan" } | { via: "key"; key: string };
 
 const KEY = "trip-closeout-connection";
-const saved: Connection = { via: "saved" };
+const none: Connection = { via: "none" };
 let cache: Connection | null = null;
 const listeners = new Set<() => void>();
 
 function read(): Connection {
   if (!cache) {
     try {
-      cache = (JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Connection | null) ?? saved;
+      cache = (JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Connection | null) ?? none;
     } catch {
-      cache = saved;
+      cache = none;
     }
   }
   return cache;
@@ -23,7 +23,7 @@ function read(): Connection {
 export function setConnection(next: Connection) {
   cache = next;
   try {
-    if (next.via === "saved") sessionStorage.removeItem(KEY);
+    if (next.via === "none") sessionStorage.removeItem(KEY);
     else sessionStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     // Storage blocked: the choice lasts until the page reloads.
@@ -35,5 +35,8 @@ const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => void listeners.delete(l);
 };
-export const useConnection = () => useSyncExternalStore(subscribe, read, () => saved);
+export const useConnection = () => useSyncExternalStore(subscribe, read, () => none);
 export const keyHeader = (c: Connection): Record<string, string> => (c.via === "key" ? { "x-claude-key": c.key } : {});
+
+export const CONNECT_ID = "connect-ai";
+export const openConnect = () => (document.getElementById(CONNECT_ID) as HTMLDialogElement | null)?.showModal();

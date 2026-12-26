@@ -2,14 +2,15 @@
   "name": "trip-closeout",
   "version": "0.1.0",
   "private": true,
+  "engines": { "node": ">=22.13" },
   "scripts": {
     "dev": "next dev -H localhost",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -H localhost",
     "lint": "eslint",
     "test": "vitest run",
     "photos": "node scripts/make-photos.mjs",
-    "record": "node scripts/record.mjs"
+    "reset": "node -e \"fs.rmSync('data',{recursive:true,force:true})\""
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
@@ -22,7 +23,7 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
