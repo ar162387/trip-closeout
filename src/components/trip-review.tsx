@@ -12,10 +12,13 @@ import { OwnCheck } from "./own-check";
 import { PhotoPair } from "./photo-pair";
 import { SecondLook } from "./second-look";
 import { card, field, primary, secondary } from "./ui";
+import { keyHeader, useConnection } from "./use-connection";
 import { useReview } from "./use-review";
 
-export function TripReview({ trip, live }: { trip: Trip; live: boolean }) {
+export function TripReview({ trip }: { trip: Trip }) {
   const [review, update] = useReview(trip.id);
+  const connection = useConnection();
+  const live = connection.via !== "saved";
   const [running, setRunning] = useState<Task | null>(null);
   const [errors, setErrors] = useState<Partial<Record<Task, string>>>({});
 
@@ -29,11 +32,12 @@ export function TripReview({ trip, live }: { trip: Trip; live: boolean }) {
     try {
       const form = new FormData();
       form.append("task", task);
+      form.append("via", connection.via);
       for (const angle of task === "dash" ? (["dash"] as const) : (["front", "rear"] as const)) {
         const own = review.uploads[angle];
         if (own) form.append(angle, await (await fetch(own)).blob(), `${angle}.jpg`);
       }
-      const response = await fetch(`/api/trips/${trip.id}/analyze`, { method: "POST", body: form });
+      const response = await fetch(`/api/trips/${trip.id}/analyze`, { method: "POST", headers: keyHeader(connection), body: form });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error);
       return body as AiResult<T>;

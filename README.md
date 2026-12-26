@@ -40,16 +40,20 @@ npm run dev
 
 Open http://localhost:3000. This uses **saved results**, which are real answers Claude gave for the sample photos.
 
-### Run the AI live
+### Connect AI (optional)
 
-You need [Claude Code](https://code.claude.com/docs) installed and signed in with your own account.
+Nothing connects until you choose it. Click **Connect AI** at the top of the app and pick one:
 
-```bash
-cp .env.example .env.local
-npm run dev
-```
+| Choice | What you need | Who pays |
+| --- | --- | --- |
+| My Claude plan | [Claude Code](https://code.claude.com/docs) installed on this computer and signed in to your own account | Counts toward your plan's normal limits |
+| My API key | Your own Claude API key | Billed to your API account |
 
-You can then also use your own return photos.
+You can then run the AI live and use your own return photos. **Disconnect** takes you back to saved results.
+
+- The app never sees your Claude sign-in. It asks the Claude Code program on your computer to do the check.
+- An API key stays in the browser tab until you close it or disconnect. The server passes it to Claude and does not save or log it.
+- The Claude plan choice only works with `npm run dev` on your own computer, so a hosted copy cannot spend someone's plan.
 
 ## Try these trips
 
@@ -70,7 +74,7 @@ You can then also use your own return photos.
 ```bash
 npm test          # charge, deposit, message and saved-result tests
 npm run photos    # rebuild the sample photos
-npm run record    # rerun the live check and save new results (needs the live setup)
+npm run record    # rerun the live check and save new results (uses your Claude plan)
 ```
 
 ## Assumptions
@@ -86,12 +90,12 @@ npm run record    # rerun the live check and save new results (needs the live se
 - **Login, database and real 1Now or Turo connections.** Reviews are saved in your browser.
 - **Real payments.** No card is charged and no message is sent.
 - **Repair cost estimates.** A wrong guess here would cost someone money.
-- **The Claude API.** The live check uses Claude Code on my own machine to avoid API costs. A real product should use the API with a key, and this version should not be hosted with the live check on.
 
 ## Limits
 
 - The sample photos are easy. The damage is drawn on, and the "return" photos are the pickup photos with a different crop and brightness. Real photos will differ much more, so accuracy on them is untested.
 - The dashboards are drawings, not photos of real ones.
+- I ran the live check on my Claude plan. I tested the API key choice with a stand-in server and a wrong key, but not with a real paid key.
 - Two angles are not enough for a real inspection. A real version needs all sides, the wheels and the interior.
 
 ## Next

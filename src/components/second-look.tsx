@@ -31,7 +31,7 @@ export function SecondLook({ trip, live, running, busy, error, review, update, o
       <div className="mt-3 flex flex-wrap items-center gap-4">
         <button type="button" onClick={onAsk} disabled={busy} className={secondary}>{running ? "Looking..." : look ? "Ask again" : "Ask AI for a second look"}</button>
         <p role="status" className="text-sm text-muted">
-          {running ? (live ? "This usually takes about 10 seconds." : "") : look ? (look.source === "live" ? "Checked live by Claude." : `Saved result from a real Claude check on ${formatTime(look.ranAt)}.`) : ""}
+          {running ? (live ? "This usually takes 10 to 20 seconds." : "") : look ? (look.source === "live" ? "Checked live by Claude." : `Saved result from a real Claude check on ${formatTime(look.ranAt)}.`) : live ? "" : "Shows a saved result. Use Connect AI at the top to run it live."}
         </p>
       </div>
       {error && <p role="alert" className="mt-3 rounded bg-stop-soft px-3 py-2 text-stop">{error}</p>}
