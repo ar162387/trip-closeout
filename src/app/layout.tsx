@@ -10,7 +10,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: "Trip Closeout",
-  description: "Check a returned rental car, agree the charges and use the deposit hold before it expires.",
+  description: "Settle a returned rental car while you can still use the deposit.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -22,7 +22,9 @@ export function RenterMessage({ trip }: { trip: Trip }) {
     );
 
   const message = renterMessage(trip, charges, DEMO_NOW);
-  const proof = (review.result?.analysis.findings ?? []).filter((_, i) => review.decisions[i]?.status === "charge");
+  // Findings already on the operator's list still give useful close-ups.
+  const closeups = (review.look?.data.findings ?? []).filter((_, i) => ["charge", "listed"].includes(review.decisions[i]?.status));
+  const own = review.sawDamage ? review.ownDamage.filter((d) => d.isNew) : [];
   const needsDash = charges.some((c) => c.kind === "mileage" || c.kind === "fuel");
 
   async function copy() {
@@ -43,10 +45,19 @@ export function RenterMessage({ trip }: { trip: Trip }) {
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <pre className="whitespace-pre-wrap rounded-lg border border-line bg-white p-5 font-sans leading-relaxed">{message}</pre>
-        {(proof.length > 0 || needsDash) && (
+        {(closeups.length > 0 || own.length > 0 || needsDash) && (
           <section className="space-y-4 rounded-lg border border-line bg-white p-5">
             <h2 className="font-semibold">Photo proof</h2>
-            {proof.map((f) => (
+            {own.map((d, i) => (
+              <div key={i}>
+                <p className="mb-2">{d.label}, pickup then return</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <Photo src={trip.photos.before[d.photo]} alt={`${d.photo} at pickup`} />
+                  <Photo src={review.uploads[d.photo] ?? trip.photos.after[d.photo]} alt={`${d.photo} at return`} />
+                </div>
+              </div>
+            ))}
+            {closeups.map((f) => (
               <div key={f.part + f.box.x}>
                 <p className="mb-2">{f.part.charAt(0).toUpperCase() + f.part.slice(1)}</p>
                 <div className="grid grid-cols-2 gap-3">

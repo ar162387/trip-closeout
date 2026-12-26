@@ -3,7 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { emptyReview, type Review } from "@/lib/review";
 
-const KEY = "trip-closeout-v1";
+const KEY = "trip-closeout-v2";
 type Store = Record<string, Review>;
 const nothing: Store = {};
 let cache: Store | null = null;

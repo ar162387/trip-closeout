@@ -1,8 +1,8 @@
 "use client";
 import Image from "next/image";
-import type { Analysis } from "@/lib/analysis";
+import type { Look } from "@/lib/analysis";
 
-type Box = Analysis["findings"][number]["box"];
+type Box = Look["findings"][number]["box"];
 
 export function Photo({ src, alt, boxes = [] }: { src: string; alt: string; boxes?: { box: Box; number: number }[] }) {
   return (

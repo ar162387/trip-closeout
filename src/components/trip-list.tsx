@@ -24,8 +24,7 @@ export function TripList() {
                   <p className="text-sm text-muted">{trip.id}, returned {formatTime(trip.returnedAt)}</p>
                 </div>
                 <div className="flex items-center gap-3 sm:justify-end">
-                  {!review?.closed && <HoldBadge trip={trip} />}
-                  <span className="text-sm text-muted">{formatMoney(trip.deposit.holdCents)} deposit</span>
+                  {review?.closed ? <span className="text-sm text-muted">{formatMoney(trip.deposit.holdCents)} deposit</span> : <HoldBadge trip={trip} withAmount />}
                 </div>
                 <span className={`font-medium sm:text-right ${review?.closed ? "text-ok" : "text-action"}`}>
                   {review?.closed ? "Closed" : review ? "Continue" : "Start check"}
