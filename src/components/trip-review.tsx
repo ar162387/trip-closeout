@@ -40,17 +40,21 @@ export function TripReview({ trip: started, saved, now: openedAt }: { trip: Trip
   const money = settle(trip, charges, now);
   const hold = holdStatus(trip, now);
   const busy = running.length > 0;
+  const allPhotos = ANGLES.every((a) => review.photos[a]);
+  // The newest photos, so an answer about replaced ones is never used.
+  const latest = useRef(saved.photos);
 
   async function ask<T extends Dash | Look>(task: Task): Promise<AiResult<T> | null> {
+    const photos = latest.current;
     try {
       const response = await fetch(`/api/trips/${trip.id}/analyze`, {
         method: "POST",
         headers: { "content-type": "application/json", ...keyHeader(connection) },
-        body: JSON.stringify({ task, via: connection.via, photos: review.photos }),
+        body: JSON.stringify({ task, via: connection.via, photos }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error);
-      return body as AiResult<T>;
+      return photos === latest.current ? (body as AiResult<T>) : null;
     } catch (e) {
       setErrors((x) => ({ ...x, [task]: e instanceof Error && e.message ? e.message : "Claude did not finish. Try again, or fill it in yourself." }));
       return null;
@@ -79,8 +83,16 @@ export function TripReview({ trip: started, saved, now: openedAt }: { trip: Trip
   }
 
   // Answers based on an old photo are out of date.
-  const addPhoto = (angle: Angle, id: string) =>
+  function addPhoto(angle: Angle, id: string) {
+    latest.current = { ...latest.current, [angle]: id };
     update((r) => ({ photos: { ...r.photos, [angle]: id }, ...(angle === "dash" ? { dash: undefined, odometer: "", fuelEighths: null } : { look: undefined, decisions: {} }) }));
+    // Once Claude is connected, the check starts by itself when the last photo is in.
+    if (connection.via === "none" || !ANGLES.every((a) => latest.current[a])) return;
+    const tasks: Task[] = [];
+    if (angle === "dash" || !review.dash) tasks.push("dash");
+    if (angle !== "dash" || !review.look) tasks.push("look");
+    check(tasks);
+  }
 
   function finish() {
     setCloseError("");
@@ -134,8 +146,8 @@ export function TripReview({ trip: started, saved, now: openedAt }: { trip: Trip
           ))}
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-4">
-          <button type="button" onClick={() => check(["dash", "look"])} disabled={busy || !ANGLES.every((a) => review.photos[a])} className={primary}>{busy ? "Checking..." : review.look ? "Check again with Claude" : "Check photos with Claude"}</button>
-          <p role="status" className="text-sm text-muted">{busy ? "This usually takes 10 to 20 seconds." : review.look ? `Checked by Claude ${formatTime(review.look.ranAt)}.` : "Finds new damage and reads mileage and fuel. You can also fill everything in yourself."}</p>
+          <button type="button" onClick={() => check(["dash", "look"])} disabled={busy || !allPhotos} className={primary}>{busy ? "Checking..." : review.look ? "Check again with Claude" : "Check photos with Claude"}</button>
+          <p role="status" className="text-sm text-muted">{busy ? "Claude is checking your photos. This usually takes 10 to 20 seconds." : review.look ? `Checked by Claude ${formatTime(review.look.ranAt)}.` : connection.via === "none" ? "Finds new damage and reads mileage and fuel. You can also fill everything in yourself." : "Starts by itself once all three photos are added."}</p>
         </div>
         {errors.look && <p role="alert" className="mt-3 rounded bg-stop-soft px-3 py-2 text-stop">{errors.look}</p>}
       </section>
@@ -156,7 +168,6 @@ export function TripReview({ trip: started, saved, now: openedAt }: { trip: Trip
               {FUEL_LEVELS.map((name, i) => <option key={name} value={i}>{name}</option>)}
             </select>
           </label>
-          <button type="button" onClick={() => check(["dash"])} disabled={busy || !review.photos.dash} className={secondary}>{running.includes("dash") ? "Reading..." : "Read from dashboard photo"}</button>
         </div>
         <p role="status" className="mt-2 text-sm text-muted">{review.dash ? "Read by Claude. Correct it if it is wrong." : ""}</p>
         {errors.dash && <p role="alert" className="mt-2 rounded bg-stop-soft px-3 py-2 text-stop">{errors.dash}</p>}
@@ -192,14 +203,25 @@ export function TripReview({ trip: started, saved, now: openedAt }: { trip: Trip
           {money.toInvoiceCents > 0 && <div className="flex justify-between text-stop"><dt>{hold.state === "expired" ? "Hold expired, request by payment link" : "Above the hold, request by payment link"}</dt><dd>{formatMoney(money.toInvoiceCents)}</dd></div>}
         </dl>
         <div className="mt-6">
-          {todo.length > 0 ? (
+          {busy ? (
+            <p role="status" className="rounded bg-urgent-soft p-3 font-medium text-urgent">Wait for Claude to finish checking the photos before you close this return.</p>
+          ) : todo.length > 0 ? (
             <div className="rounded bg-urgent-soft p-3 text-urgent">
               <p className="font-medium">Before you finish</p>
               <ul className="list-inside list-disc">{todo.map((t) => <li key={t}>{t}</li>)}</ul>
             </div>
           ) : (
             <>
-              <button type="button" onClick={finish} disabled={closing} className={primary}>{closing ? "Closing..." : "Approve and close return"}</button>
+              {!review.look && (
+                <div className="mb-4 rounded bg-urgent-soft p-3 text-urgent">
+                  <p className="font-medium">Claude has not checked these photos for damage</p>
+                  <p>If you close now, only the damage you added yourself will be charged.</p>
+                </div>
+              )}
+              <div className="flex flex-wrap gap-3">
+                {!review.look && <button type="button" onClick={() => check(review.dash ? ["look"] : ["dash", "look"])} disabled={closing} className={primary}>Check photos with Claude</button>}
+                <button type="button" onClick={finish} disabled={closing} className={review.look ? primary : secondary}>{closing ? "Closing..." : review.look ? "Approve and close return" : "Close without Claude's check"}</button>
+              </div>
               <p className="mt-2 text-sm text-muted">This writes the message to {trip.renter} and saves the return photos as the car&apos;s new pickup photos.</p>
             </>
           )}

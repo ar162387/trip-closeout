@@ -41,7 +41,7 @@ Open http://localhost:3000. The first run creates a small database with four car
 1. Click **Connect AI** at the top and choose your Claude plan or an API key.
 2. Click **Check return** on a car, then **The car is back**.
 3. Add the three photos from the matching folder in [`test-photos`](test-photos). They are kept apart from the app, as if they came from your phone.
-4. Click **Check photos with Claude**.
+4. Claude starts checking by itself after the third photo and takes about 10 to 20 seconds.
 
 | Folder | Car | What should happen |
 | --- | --- | --- |
