@@ -1,50 +1,77 @@
 {
   "T-1042": {
-    "analysis": {
-      "odometer": 42620,
-      "fuelEighths": 6,
-      "findings": [
-        {
-          "photo": "rear",
-          "part": "rear bumper, right corner",
-          "description": "A long scratch runs across the right side of the rear bumper, just behind the rear wheel, and is not in the pickup photo.",
-          "confidence": "high",
-          "box": {
-            "x": 0.495,
-            "y": 0.625,
-            "width": 0.16,
-            "height": 0.075
-          }
-        }
-      ],
-      "alreadyThere": [
-        "Front bumper, below and right of the fog light on the wheel side of the grille: a few short wavy scratch-like lines, visible at both pickup and return."
-      ]
+    "dash": {
+      "data": {
+        "odometer": 42620,
+        "fuelEighths": 6
+      },
+      "model": "claude-sonnet-5-6",
+      "source": "saved",
+      "ranAt": "2026-12-26T12:45:11.965Z"
     },
-    "model": "claude-sonnet-5-6",
-    "source": "saved",
-    "ranAt": "2026-12-26T12:23:14.995Z"
+    "look": {
+      "data": {
+        "findings": [
+          {
+            "photo": "rear",
+            "part": "rear bumper, right corner",
+            "description": "A long scratch runs across the right side of the rear bumper, just behind the rear wheel, and is not in the pickup photo.",
+            "confidence": "high",
+            "box": {
+              "x": 0.495,
+              "y": 0.625,
+              "width": 0.157,
+              "height": 0.075
+            }
+          }
+        ],
+        "alreadyThere": [
+          "Front bumper, lower section beside the fog light on the side nearest the camera: short wavy scuff lines, visible at both pickup and return."
+        ]
+      },
+      "model": "claude-sonnet-5-6",
+      "source": "saved",
+      "ranAt": "2026-12-26T12:45:20.625Z"
+    }
   },
   "T-1045": {
-    "analysis": {
-      "odometer": 31870,
-      "fuelEighths": 8,
-      "findings": [],
-      "alreadyThere": []
+    "dash": {
+      "data": {
+        "odometer": 31870,
+        "fuelEighths": 8
+      },
+      "model": "claude-sonnet-5-6",
+      "source": "saved",
+      "ranAt": "2026-12-26T12:45:25.777Z"
     },
-    "model": "claude-sonnet-5-6",
-    "source": "saved",
-    "ranAt": "2026-12-26T12:23:22.898Z"
+    "look": {
+      "data": {
+        "findings": [],
+        "alreadyThere": []
+      },
+      "model": "claude-sonnet-5-6",
+      "source": "saved",
+      "ranAt": "2026-12-26T12:45:32.608Z"
+    }
   },
   "T-1031": {
-    "analysis": {
-      "odometer": 59310,
-      "fuelEighths": 7,
-      "findings": [],
-      "alreadyThere": []
+    "dash": {
+      "data": {
+        "odometer": 59310,
+        "fuelEighths": 7
+      },
+      "model": "claude-sonnet-5-6",
+      "source": "saved",
+      "ranAt": "2026-12-26T12:45:37.893Z"
     },
-    "model": "claude-sonnet-5-6",
-    "source": "saved",
-    "ranAt": "2026-12-26T12:23:31.755Z"
+    "look": {
+      "data": {
+        "findings": [],
+        "alreadyThere": []
+      },
+      "model": "claude-sonnet-5-6",
+      "source": "saved",
+      "ranAt": "2026-12-26T12:45:44.016Z"
+    }
   }
 }

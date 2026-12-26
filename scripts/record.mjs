@@ -4,10 +4,15 @@ import { writeFile } from "node:fs/promises";
 const base = process.argv[2] ?? "http://localhost:3000";
 const results = {};
 for (const id of ["T-1042", "T-1045", "T-1031"]) {
-  const res = await fetch(`${base}/api/trips/${id}/analyze`, { method: "POST", body: new FormData() });
-  const body = await res.json();
-  if (!res.ok || body.source !== "live") throw new Error(`${id}: ${body.error ?? "live check is off"}`);
-  results[id] = { ...body, source: "saved" };
-  console.log(id, JSON.stringify(body.analysis, null, 1));
+  results[id] = {};
+  for (const task of ["dash", "look"]) {
+    const form = new FormData();
+    form.append("task", task);
+    const res = await fetch(`${base}/api/trips/${id}/analyze`, { method: "POST", body: form });
+    const body = await res.json();
+    if (!res.ok || body.source !== "live") throw new Error(`${id} ${task}: ${body.error ?? "live check is off"}`);
+    results[id][task] = { ...body, source: "saved" };
+    console.log(id, task, JSON.stringify(body.data));
+  }
 }
 await writeFile("src/data/saved/results.json", JSON.stringify(results, null, 2) + "\n");

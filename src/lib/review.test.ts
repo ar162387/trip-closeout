@@ -1,29 +1,51 @@
 import { describe, expect, it } from "vitest";
 import { savedResults } from "@/data/saved";
-import { analysisSchema } from "./analysis";
-import { emptyReview, parseAmount, renterMessage, summarize, type Review } from "./review";
+import { dashSchema, lookSchema } from "./analysis";
+import { emptyReview, newDamage, parseAmount, renterMessage, summarize, type Review } from "./review";
 import { DEMO_NOW, TRIPS, getTrip } from "./trips";
 
 const trip = getTrip("T-1042")!;
-const result = savedResults["T-1042"];
-const base: Review = { ...emptyReview, result, odometer: "42620", fuelEighths: 6 };
+const read: Review = { ...emptyReview, odometer: "42620", fuelEighths: 6 };
+const scratch = { ...newDamage, label: "scratch on rear bumper", isNew: true, amount: "180" };
+const mine: Review = { ...read, sawDamage: true, ownDamage: [scratch] };
+const total = (r: Review) => summarize(trip, r).charges.reduce((n, c) => n + c.cents, 0);
 
-describe("summarize", () => {
-  it("will not finish until the operator decides on damage", () => {
-    expect(summarize(trip, base).todo).toHaveLength(1);
-    expect(summarize(trip, { ...base, decisions: { 0: { status: "charge", amount: "" } } }).todo[0]).toMatch(/repair cost/);
+describe("the operator's own check", () => {
+  it("finishes a clean return without any AI", () => {
+    const s = summarize(getTrip("T-1045")!, { ...emptyReview, sawDamage: false, odometer: "31870", fuelEighths: 8 });
+    expect(s).toMatchObject({ todo: [], charges: [] });
   });
-  it("adds approved damage to the rule charges", () => {
-    const s = summarize(trip, { ...base, decisions: { 0: { status: "charge", amount: "180" } } });
-    expect(s.todo).toEqual([]);
-    expect(s.charges.reduce((n, c) => n + c.cents, 0)).toBe(23800);
+  it("always asks about damage first", () => {
+    expect(summarize(trip, emptyReview).todo[0]).toBe("Say whether you saw any damage.");
+    expect(summarize(trip, { ...read, sawDamage: true }).todo).toEqual(["Add the damage you saw."]);
   });
-  it("leaves out rejected damage and removed charges", () => {
-    const s = summarize(trip, { ...base, decisions: { 0: { status: "skip", amount: "180" } }, removed: ["fuel"] });
-    expect(s.charges.map((c) => c.id)).toEqual(["mileage"]);
+  it("charges new damage", () => {
+    expect(summarize(trip, mine).todo).toEqual([]);
+    expect(total(mine)).toBe(23800);
   });
-  it("needs readings even when the AI could not provide them", () =>
-    expect(summarize(trip, emptyReview).todo).toEqual(["Enter the return mileage and fuel."]));
+  it("does not charge damage that was there at pickup", () => {
+    const r = { ...mine, ownDamage: [{ ...scratch, isNew: false }] };
+    expect(summarize(trip, r).todo).toEqual([]);
+    expect(total(r)).toBe(5800);
+  });
+  it("needs a comparison, a description and a cost", () => {
+    const t = (patch: object) => summarize(trip, { ...mine, ownDamage: [{ ...scratch, ...patch }] }).todo;
+    expect(t({ isNew: null })[0]).toMatch(/is new/);
+    expect(t({ label: " " })[0]).toMatch(/Describe/);
+    expect(t({ amount: "" })[0]).toMatch(/repair cost/);
+  });
+  it("ignores notes if the operator changes the answer to no damage", () =>
+    expect(total({ ...mine, sawDamage: false })).toBe(5800));
+  it("leaves out charges the operator removed", () => expect(total({ ...mine, removed: ["fuel"] })).toBe(22200));
+});
+
+describe("the optional second look", () => {
+  const looked = { ...mine, look: savedResults["T-1042"].look };
+  it("needs a decision on every finding", () => expect(summarize(trip, looked).todo).toHaveLength(1));
+  it("does not charge twice for damage already on the operator's list", () =>
+    expect(total({ ...looked, decisions: { 0: { status: "listed", amount: "" } } })).toBe(23800));
+  it("adds damage the operator missed", () =>
+    expect(total({ ...looked, sawDamage: false, decisions: { 0: { status: "charge", amount: "180" } } })).toBe(23800));
 });
 
 it("parses amounts strictly", () => {
@@ -32,7 +54,7 @@ it("parses amounts strictly", () => {
 });
 
 describe("renterMessage", () => {
-  const charges = summarize(trip, { ...base, decisions: { 0: { status: "charge", amount: "180" } } }).charges;
+  const { charges } = summarize(trip, mine);
   it("states the total and the deposit split", () => {
     const text = renterMessage(trip, charges, DEMO_NOW);
     expect(text).toContain("Total: $238.00");
@@ -47,6 +69,9 @@ describe("renterMessage", () => {
   });
 });
 
-it("has a valid saved result for every sample trip", () => {
-  for (const t of TRIPS) expect(() => analysisSchema.parse(savedResults[t.id].analysis)).not.toThrow();
+it("has valid saved results for every sample trip", () => {
+  for (const t of TRIPS) {
+    expect(() => dashSchema.parse(savedResults[t.id].dash.data)).not.toThrow();
+    expect(() => lookSchema.parse(savedResults[t.id].look.data)).not.toThrow();
+  }
 });

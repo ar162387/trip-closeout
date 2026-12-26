@@ -1,25 +1,37 @@
 // Turns the operator's decisions into charges, open questions and the renter message.
-import type { AnalysisResult } from "./analysis";
+import type { AiResult, Dash, Look } from "./analysis";
 import { formatMoney, holdStatus, readingProblem, ruleCharges, settle } from "./closeout";
 import type { Angle, Charge, Reading, Trip } from "./types";
 
+/** Damage the operator saw on the car. */
+export interface OwnDamage {
+  photo: "front" | "rear";
+  label: string;
+  /** Set after comparing with the pickup photo. */
+  isNew: boolean | null;
+  amount: string;
+}
+/** "listed" means the operator already wrote it down, so it must not be charged twice. */
 export interface Decision {
-  status: "charge" | "skip";
+  status: "charge" | "skip" | "listed";
   amount: string;
 }
 export interface Review {
-  result?: AnalysisResult;
-  uploads: Partial<Record<Angle, string>>;
+  sawDamage: boolean | null;
+  ownDamage: OwnDamage[];
   odometer: string;
   fuelEighths: number | null;
+  dash?: AiResult<Dash>;
+  look?: AiResult<Look>;
   decisions: Record<number, Decision>;
-  extraDamage: { label: string; amount: string } | null;
   removed: string[];
+  uploads: Partial<Record<Angle, string>>;
   closed: boolean;
 }
 
+export const newDamage: OwnDamage = { photo: "rear", label: "", isNew: null, amount: "" };
 export const emptyReview: Review = {
-  uploads: {}, odometer: "", fuelEighths: null, decisions: {}, extraDamage: null, removed: [], closed: false,
+  sawDamage: null, ownDamage: [], odometer: "", fuelEighths: null, decisions: {}, removed: [], uploads: {}, closed: false,
 };
 
 /** "180" or "$1,180.50" to cents. Null when it is not a positive amount. */
@@ -32,8 +44,32 @@ export function parseAmount(text: string): number | null {
 
 export function summarize(trip: Trip, review: Review) {
   const todo: string[] = [];
-  const charges: Charge[] = [];
+  const damage: Charge[] = [];
   let suggested: Charge[] = [];
+
+  if (review.sawDamage === null) todo.push("Say whether you saw any damage.");
+  if (review.sawDamage) {
+    if (review.ownDamage.length === 0) todo.push("Add the damage you saw.");
+    review.ownDamage.forEach((d, i) => {
+      const label = d.label.trim();
+      const name = label || `damage ${i + 1}`;
+      if (!label) todo.push(`Describe damage ${i + 1}.`);
+      if (d.isNew === null) return void todo.push(`Compare the photos and say if ${name} is new.`);
+      if (!d.isNew) return;
+      const cents = parseAmount(d.amount);
+      if (cents === null) return void todo.push(`Enter a repair cost for ${name}.`);
+      if (label) damage.push({ id: `own-${i}`, kind: "damage", label: `Damage: ${label}`, detail: "Seen at return and not in the pickup photo.", cents });
+    });
+  }
+
+  review.look?.data.findings.forEach((finding, i) => {
+    const decision = review.decisions[i];
+    if (!decision) return void todo.push(`Decide on the AI's finding: ${finding.part}.`);
+    if (decision.status !== "charge") return;
+    const cents = parseAmount(decision.amount);
+    if (cents === null) return void todo.push(`Enter a repair cost for the ${finding.part}.`);
+    damage.push({ id: `ai-${i}`, kind: "damage", label: `Damage: ${finding.part}`, detail: finding.description, cents });
+  });
 
   const reading: Reading | null =
     review.odometer.trim() !== "" && review.fuelEighths !== null
@@ -42,24 +78,9 @@ export function summarize(trip: Trip, review: Review) {
   const problem = reading ? readingProblem(trip, reading) : "Enter the return mileage and fuel.";
   if (problem) todo.push(problem);
   else suggested = ruleCharges(trip, reading!);
-  charges.push(...suggested.filter((c) => !review.removed.includes(c.id)));
 
-  review.result?.analysis.findings.forEach((finding, i) => {
-    const decision = review.decisions[i];
-    if (!decision) return void todo.push(`Decide on the ${finding.part}.`);
-    if (decision.status === "skip") return;
-    const cents = parseAmount(decision.amount);
-    if (cents === null) return void todo.push(`Enter a repair cost for the ${finding.part}.`);
-    charges.push({ id: `damage-${i}`, kind: "damage", label: `Damage: ${finding.part}`, detail: finding.description, cents });
-  });
-
-  if (review.extraDamage) {
-    const cents = parseAmount(review.extraDamage.amount);
-    const label = review.extraDamage.label.trim();
-    if (!label || cents === null) todo.push("Describe the damage you added and enter its cost, or remove it.");
-    else charges.push({ id: "damage-extra", kind: "damage", label: `Damage: ${label}`, detail: "Noted by the operator at return.", cents });
-  }
-  return { reading, suggested, charges, todo };
+  const charges = [...suggested.filter((c) => !review.removed.includes(c.id)), ...damage];
+  return { suggested, damage, charges, todo };
 }
 
 export function renterMessage(trip: Trip, charges: Charge[], now: Date): string {

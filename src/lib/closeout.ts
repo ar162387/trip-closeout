@@ -66,13 +66,13 @@ export function ruleCharges(trip: Trip, back: Reading): Charge[] {
 
 export type HoldState = "safe" | "urgent" | "expired";
 
-export function holdStatus(trip: Trip, now: Date): { state: HoldState; msLeft: number; text: string } {
+export function holdStatus(trip: Trip, now: Date): { state: HoldState; msLeft: number; left: string; text: string } {
   const msLeft = Date.parse(trip.deposit.expiresAt) - now.getTime();
-  if (msLeft <= 0) return { state: "expired", msLeft: 0, text: "Hold expired" };
+  if (msLeft <= 0) return { state: "expired", msLeft: 0, left: "", text: "Hold expired" };
   const hours = Math.floor(msLeft / HOUR);
   const left =
     hours >= 48 ? `${Math.floor(hours / 24)} days` : hours >= 1 ? `${hours} ${hours === 1 ? "hour" : "hours"}` : `${Math.max(1, Math.floor(msLeft / MINUTE))} min`;
-  return { state: msLeft <= 24 * HOUR ? "urgent" : "safe", msLeft, text: `Hold ends in ${left}` };
+  return { state: msLeft <= 24 * HOUR ? "urgent" : "safe", msLeft, left, text: `Hold ends in ${left}` };
 }
 
 /** Splits the total between the deposit hold and a separate payment request. */
