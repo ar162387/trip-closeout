@@ -84,6 +84,15 @@ npm run photos    # rebuild the starting and test photos
 
 My first version put AI first. Then I asked whether an owner standing next to the car needed it, and made it an optional extra. Using that version showed me the missing piece: across many cars and renters, nobody remembers which marks are old. So I gave each car a saved record that updates after every return. Claude compares against that record, and the owner still has the final say.
 
+## How I directed Claude Code
+
+1. **Chose the problem.** I compared this with a Turo calendar conflict tool and dropped that one, because 1Now already has calendar sync.
+2. **Asked for a plan first**, in simple words, before any code.
+3. **Questioned the AI.** I asked whether checking photos with AI just added work, so it became optional and the operator has the final say.
+4. **Asked for a real system.** The first version felt like a demo, so I asked for a car database where each return updates the car.
+5. **Rejected a shortcut.** Claude recoloured one car to look like several. I had it use real photos of four different cars.
+6. **Tested it myself.** I closed a return and the new scratch was missed. Now the app won't close a return without saying whether Claude checked the photos.
+
 ## Assumptions
 
 - The operator takes the same three photos at every return.
