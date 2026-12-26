@@ -35,7 +35,7 @@ function run(cwd: string): Promise<string> {
   const env = { HOME: process.env.HOME, PATH: process.env.PATH, USER: process.env.USER } as unknown as NodeJS.ProcessEnv;
 
   return new Promise((resolve, reject) => {
-    const child = spawn(process.env.CLAUDE_BIN || "claude", args, { cwd, env, timeout: TIMEOUT_MS });
+    const child = spawn(/* turbopackIgnore: true */ process.env.CLAUDE_BIN || "claude", args, { cwd, env, timeout: TIMEOUT_MS });
     let out = "", err = "";
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (err += d));
