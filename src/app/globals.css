@@ -6,23 +6,33 @@
 }
 
 @theme {
-  --color-ink: #16202b;
-  --color-muted: #5a6775;
-  --color-line: #dbe1e7;
-  --color-page: #f3f5f7;
-  --color-action: #0b5c6b;
-  --color-action-dark: #084653;
+  --color-ink: #14202a;
+  --color-muted: #55636f;
+  --color-line: #dfe5e9;
+  --color-field: #b4c0c9;
+  --color-page: #f4f6f7;
+  --color-action: #0b5563;
+  --color-action-dark: #073f4a;
+  --color-action-soft: #e8f2f3;
   --color-urgent: #9a4b00;
   --color-urgent-soft: #fff1dc;
   --color-stop: #a3262a;
   --color-stop-soft: #fdeaea;
   --color-ok: #1d6b41;
   --color-ok-soft: #e5f4ea;
+  --shadow-card: 0 1px 2px rgb(20 32 42 / 0.05);
 }
 
 :root { color-scheme: light; }
 body { background: var(--color-page); color: var(--color-ink); font-family: var(--font-sans), system-ui, sans-serif; }
+button, select, input[type="radio"], input[type="checkbox"] { accent-color: var(--color-action); }
 :focus-visible { outline: 3px solid var(--color-action); outline-offset: 2px; }
+
+/* The moving bar shown while Claude is checking. */
+.progress { height: 4px; overflow: hidden; border-radius: 2px; background: var(--color-line); }
+.progress::after { content: ""; display: block; width: 35%; height: 100%; border-radius: 2px; background: var(--color-action); animation: slide 1.4s ease-in-out infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@media (prefers-reduced-motion: reduce) { .progress::after { width: 100%; animation: none; opacity: 0.5; } }
 
 @media print {
   .no-print { display: none !important; }

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { secondary } from "./ui";
+import { Icon } from "./icon";
+import { primary, secondary } from "./ui";
 
 export function CopyButtons({ message }: { message: string }) {
   const [copied, setCopied] = useState("");
@@ -13,9 +14,9 @@ export function CopyButtons({ message }: { message: string }) {
     }
   }
   return (
-    <div className="no-print flex flex-wrap items-center gap-4">
-      <button type="button" onClick={copy} className={secondary}>Copy message</button>
-      <button type="button" onClick={() => window.print()} className={secondary}>Print or save as PDF</button>
+    <div className="no-print flex flex-wrap items-center gap-3">
+      <button type="button" onClick={copy} className={primary}><Icon name="copy" />Copy message</button>
+      <button type="button" onClick={() => window.print()} className={secondary}><Icon name="print" />Print or save as PDF</button>
       <span role="status" className="text-muted">{copied}</span>
     </div>
   );
